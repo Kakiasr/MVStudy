@@ -32,7 +32,7 @@ py -3.12 -m venv .venv-review
 
 ```powershell
 npm --prefix frontend ci
-npm --prefix frontend run dev
+npm --prefix frontend run dev -- --mode review-demo
 ```
 
 打开 Vite 打印的本地网址，点击“开始评审”。默认示例的第 2 行会提示 `threshold` 未定义。原前端目录中的 `npm install`、`npm run dev` 和 `npm run build` 也转到同一个工作台。
@@ -41,4 +41,4 @@ npm --prefix frontend run dev
 
 - [静态规则及 HTTP 接口](../../backend/mvstudy/domains/review/)由 Flask 演示工厂注册。旧的 `backend/review_service.py` 继续导出同一个 `review_source`。
 - [Vue 工作台与请求客户端](../../frontend/src/features/review/)供前端宿主复用。默认开发代理指向本机 8000 端口；独立部署可用 `VITE_API_URL` 指定服务地址。
-- 当前演示使用内存记录，仅供本机使用。[23 号票](../../.scratch/mvstudy/issues/23-private-review.md)负责接入统一身份、保存评审和校验读取权限。
+- 演示使用内存记录，仅供本机使用。正式平台不加 review-demo 启动参数；在正式数据库执行 Alembic 迁移后登录，从首页选择「代码评审」。保存评审编号，之后可在「按编号找回评审」查询，只有创建者能读取。

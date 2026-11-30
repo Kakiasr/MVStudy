@@ -50,6 +50,11 @@ function handleSignOut(): void {
       </div>
     </section>
 
+    <section class="card">
+      <h2>学习工具</h2>
+      <div class="links"><RouterLink to="/reviews">代码评审</RouterLink></div>
+    </section>
+
     <p class="note">
       案例、任务与成绩计数将在 32 号票接入 P1 后显示；本页当前展示票 01 的身份结果。
     </p>

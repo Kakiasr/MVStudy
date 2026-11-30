@@ -3,6 +3,7 @@ import AdminRolesPage from "./features/platform/AdminRolesPage.vue";
 import AdminUsersPage from "./features/platform/AdminUsersPage.vue";
 import HomePage from "./features/platform/HomePage.vue";
 import LoginPage from "./features/platform/LoginPage.vue";
+import { ReviewWorkbench } from "./features/review";
 import { currentActor, restoreSession } from "./features/platform/session";
 
 const router = createRouter({
@@ -10,6 +11,7 @@ const router = createRouter({
   routes: [
     { path: "/login", name: "login", component: LoginPage, meta: { public: true } },
     { path: "/", name: "home", component: HomePage },
+    { path: "/reviews", name: "reviews", component: ReviewWorkbench, props: { authenticated: true } },
     { path: "/admin/users", name: "admin-users", component: AdminUsersPage, meta: { permission: "admin.users" } },
     { path: "/admin/roles", name: "admin-roles", component: AdminRolesPage, meta: { permission: "admin.roles" } },
     { path: "/:pathMatch(.*)*", redirect: "/" },

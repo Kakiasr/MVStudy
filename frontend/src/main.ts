@@ -1,5 +1,11 @@
 import { createApp } from 'vue'
 import App from './App.vue'
-import router from './router'
+import { ReviewWorkbench } from './features/review'
 
-createApp(App).use(router).mount('#app')
+if (import.meta.env.MODE === 'review-demo') {
+  createApp(ReviewWorkbench).mount('#app')
+} else {
+  void import('./router').then(({ default: router }) => {
+    createApp(App).use(router).mount('#app')
+  })
+}

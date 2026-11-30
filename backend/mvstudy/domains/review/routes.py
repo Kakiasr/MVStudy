@@ -19,26 +19,52 @@ def health():
     return jsonify({"status": "ok", "service": "task-seven-review-api"})
 
 
-@review_api.post("/reviews")
-def create_review():
-    body = request.get_json(silent=True)
+def _error(code, message, status):
+    return jsonify({"error": {"code": code, "message": message}}), status
+
+
+def _validate_paste(body):
     if not isinstance(body, dict):
-        return jsonify({"error": {"code": "invalid_json", "message": "请求内容必须是 JSON 对象。"}}), 400
+        return None, _error("invalid_json", "请求内容必须是 JSON 对象。", 400)
     source = body.get("source")
     language = body.get("language", "python")
     if not isinstance(source, str) or not source.strip():
-        return jsonify({"error": {"code": "invalid_source", "message": "source 必须是非空文本。"}}), 400
+        return None, _error("invalid_source", "source 必须是非空文本。", 400)
     if not isinstance(language, str):
-        return jsonify({"error": {"code": "invalid_language", "message": "language 必须是文本。"}}), 400
+        return None, _error("invalid_language", "language 必须是文本。", 400)
     if language not in ALLOWED_LANGUAGES:
-        return jsonify({"error": {"code": "unsupported_language", "message": "暂不支持该语言。"}}), 400
-    findings = review_source(source, language)
+        return None, _error("unsupported_language", "暂不支持该语言。", 400)
+    return (source, language), None
+
+
+def _review_payload(review_id, submission_id, language, rule_version, findings, created_at):
+    return {
+        "review_id": review_id,
+        "submission_id": submission_id,
+        "status": "completed",
+        "language": language,
+        "rule_version": rule_version,
+        "dimensions": ["static_correctness_hints", "style"],
+        "findings": findings,
+        "summary": f"静态检查完成，发现 {len(findings)} 项可供参考的建议。",
+        "is_ai_assisted": False,
+        "execution_performed": False,
+        "created_at": created_at.isoformat(),
+    }
+
+
+@review_api.post("/reviews")
+def create_review():
+    body = request.get_json(silent=True)
+    parsed, error = _validate_paste(body)
+    if error:
+        return error
+    source, language = parsed
     review_id = str(uuid.uuid4())
-    result = {"review_id": review_id, "submission_id": body.get("submission_id"), "status": "completed",
-              "language": language, "rule_version": RULE_VERSION, "dimensions": ["static_correctness_hints", "style"], "findings": findings,
-              "summary": f"静态检查完成，发现 {len(findings)} 项可供参考的建议。",
-              "is_ai_assisted": False, "execution_performed": False,
-              "created_at": datetime.now(timezone.utc).isoformat()}
+    result = _review_payload(
+        review_id, body.get("submission_id"), language, RULE_VERSION,
+        review_source(source, language), datetime.now(timezone.utc),
+    )
     current_app.extensions["review_demo_records"][review_id] = result
     return jsonify(result), 201
 
