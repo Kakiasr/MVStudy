@@ -3,7 +3,7 @@
   "private": true,
   "scripts": {
     "postinstall": "npm --prefix ../../../frontend ci",
-    "dev": "npm --prefix ../../../frontend run dev --",
-    "build": "npm --prefix ../../../frontend run build"
+    "dev": "npm --prefix ../../../frontend run dev -- --mode review-demo",
+    "build": "npm --prefix ../../../frontend run build -- --mode review-demo"
   }
 }

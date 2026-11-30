@@ -16,6 +16,7 @@ from .db import build_engine, build_session_factory
 from .domains.platform import load_current_actor
 from .domains.platform.routes import platform_api
 from .domains.platform.security import read_token
+from .domains.review.private_routes import private_review_api
 from .domains.review.routes import review_api
 
 BEARER_PREFIX = "Bearer "
@@ -68,6 +69,7 @@ def create_app(config: dict | None = None) -> Flask:
             session.close()
 
     app.register_blueprint(platform_api)
+    app.register_blueprint(private_review_api)
     return app
 
 
