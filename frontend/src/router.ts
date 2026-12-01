@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory } from "vue-router";
+import { CaseDetailPage, CaseListPage } from "./features/cases";
 import AdminRolesPage from "./features/platform/AdminRolesPage.vue";
 import AdminUsersPage from "./features/platform/AdminUsersPage.vue";
 import HomePage from "./features/platform/HomePage.vue";
@@ -11,6 +12,8 @@ const router = createRouter({
   routes: [
     { path: "/login", name: "login", component: LoginPage, meta: { public: true } },
     { path: "/", name: "home", component: HomePage },
+    { path: "/cases", name: "cases", component: CaseListPage, meta: { permission: "case.read" } },
+    { path: "/cases/:caseId/versions/:version", name: "case-detail", component: CaseDetailPage, meta: { permission: "case.read" } },
     { path: "/reviews", name: "reviews", component: ReviewWorkbench, props: { authenticated: true } },
     { path: "/admin/users", name: "admin-users", component: AdminUsersPage, meta: { permission: "admin.users" } },
     { path: "/admin/roles", name: "admin-roles", component: AdminRolesPage, meta: { permission: "admin.roles" } },

@@ -52,7 +52,10 @@ function handleSignOut(): void {
 
     <section class="card">
       <h2>学习工具</h2>
-      <div class="links"><RouterLink to="/reviews">代码评审</RouterLink></div>
+      <div class="links">
+        <RouterLink v-if="actor.permissions.includes('case.read')" to="/cases">课程案例</RouterLink>
+        <RouterLink to="/reviews">代码评审</RouterLink>
+      </div>
     </section>
 
     <p class="note">
