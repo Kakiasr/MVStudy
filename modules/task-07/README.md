@@ -5,6 +5,7 @@
 ## 第一版功能
 
 - 粘贴 Python 代码，查看括号不匹配、其他语法错误、未定义名称和裸 `except:` 的提示。代码无法解析时，先修正语法，再检查名称。
+- 选择 C 或 Java 后，可以看到语法无法解析的位置及可能缺少的括号或分号。只检查单段源码的语法，不检查跨文件符号、变量类型或程序运行结果。
 - 提示过长的代码行；后端也提供比较两份代码文本的接口。
 - 原型只分析代码文本。评审结果暂存在内存中，后端重启后清空。
 
@@ -35,7 +36,7 @@ npm --prefix frontend ci
 npm --prefix frontend run dev -- --mode review-demo
 ```
 
-打开 Vite 打印的本地网址，点击“开始评审”。默认示例的第 2 行会提示 `threshold` 未定义。原前端目录中的 `npm install`、`npm run dev` 和 `npm run build` 也转到同一个工作台。
+打开 Vite 打印的本地网址，选择代码语言后点击“开始评审”。默认 Python 示例的第 2 行会提示 `threshold` 未定义。原前端目录中的 `npm install`、`npm run dev` 和 `npm run build` 也转到同一个工作台。
 
 ## 后续开发位置
 

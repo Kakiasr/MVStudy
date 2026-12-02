@@ -10,6 +10,7 @@ type Finding = {
   description: string
   suggestion: string
 }
+export type ReviewLanguage = 'python' | 'c' | 'java'
 export type Review = { review_id: string; rule_version: string; summary: string; findings: Finding[] }
 
 async function send(path: string, init: RequestInit, authenticated: boolean): Promise<Review> {
@@ -37,11 +38,13 @@ async function send(path: string, init: RequestInit, authenticated: boolean): Pr
   return data
 }
 
-export function reviewSource(source: string, authenticated = false): Promise<Review> {
+export function reviewSource(
+  source: string, authenticated = false, language: ReviewLanguage = 'python',
+): Promise<Review> {
   return send('/api/reviews', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ source, language: 'python' }),
+    body: JSON.stringify({ source, language }),
   }, authenticated)
 }
 

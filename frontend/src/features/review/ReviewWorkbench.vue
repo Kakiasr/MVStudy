@@ -1,11 +1,26 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import { RouterLink } from 'vue-router'
-import { fetchReview, reviewSource, type Review } from './api'
+import { fetchReview, reviewSource, type Review, type ReviewLanguage } from './api'
 
 const props = defineProps<{ authenticated?: boolean }>()
 const lookupId = ref('')
-const source = ref('def binarize(pixel):\n    return 255 if pixel >= threshold else 0\n')
+const language = ref<ReviewLanguage>('python')
+const languageDetails = {
+  python: { filename: 'submission.py', checks: '括号 · 语法 · 未定义名称 · 裸 except' },
+  c: { filename: 'submission.c', checks: '语法 · 括号或分号缺失 · 超长行' },
+  java: { filename: 'Submission.java', checks: '语法 · 括号或分号缺失 · 超长行' },
+}
+const drafts = reactive<Record<ReviewLanguage, string>>({
+  python: 'def binarize(pixel):\n    return 255 if pixel >= threshold else 0\n',
+  c: 'int main(void) {\n    return 0\n}\n',
+  java: 'class Submission {\n    int threshold = 128\n}\n',
+})
+const details = computed(() => languageDetails[language.value])
+const source = computed({
+  get: () => drafts[language.value],
+  set: (value: string) => { drafts[language.value] = value },
+})
 const loading = ref(false)
 const error = ref('')
 const result = ref<Review | null>(null)
@@ -25,7 +40,12 @@ async function loadResult(action: () => Promise<Review>) {
 }
 
 function review() {
-  void loadResult(() => reviewSource(source.value, props.authenticated))
+  void loadResult(() => reviewSource(source.value, props.authenticated, language.value))
+}
+
+function clearResult() {
+  result.value = null
+  error.value = ''
 }
 
 function restoreReview() {
@@ -39,7 +59,7 @@ function restoreReview() {
     <aside class="rail"><div class="brand">知</div><div class="rail-icon active">⌘</div><div class="rail-icon">▤</div><div class="rail-icon">⚙</div><div class="avatar">助</div></aside>
     <main>
       <header><div><div class="eyebrow">TEACHING ASSISTANT / TASK 07</div><h1>代码智能评审</h1><p>静态建议与代码变化检查 · 学生代码不会在此运行</p></div><RouterLink v-if="authenticated" class="badge" to="/">返回首页</RouterLink><span v-else class="badge">本地演示</span></header>
-      <section class="stats"><article><span>评审模式</span><b>静态分析</b><small>不执行学生提交</small></article><article><span>检查维度</span><b>括号 · 未定义名称 · 裸 except</b><small>Python 静态检查</small></article><article><span>算法工具</span><b>接口待接入</b><small>仅允许预封装教学算法</small></article></section>
+      <section class="stats"><article><span>评审模式</span><b>静态分析</b><small>不执行学生提交</small></article><article><span>检查维度</span><b>{{ details.checks }}</b><small>按所选语言检查</small></article><article><span>算法工具</span><b>接口待接入</b><small>仅允许预封装教学算法</small></article></section>
       <form v-if="authenticated" class="review-lookup" @submit.prevent="restoreReview">
         <label for="review-id">按编号找回评审</label>
         <div class="review-lookup-controls">
@@ -48,7 +68,24 @@ function restoreReview() {
         </div>
       </form>
       <section class="workspace">
-        <div class="panel editor"><div class="panel-head"><div><strong>提交代码</strong><small>本地演示文本 · Python</small></div><span class="file">⌁ submission.py</span></div><textarea v-model="source" spellcheck="false" aria-label="待评审代码"></textarea><div class="editor-foot"><span>静态检查不会运行或导入代码</span><button @click="review" :disabled="loading">{{ loading ? '分析中…' : '✦ 开始评审' }}</button></div></div>
+        <div class="panel editor">
+          <div class="panel-head">
+            <div><strong>提交代码</strong><small>{{ details.filename }}</small></div>
+            <label class="review-language">
+              代码语言
+              <select v-model="language" :disabled="loading" @change="clearResult">
+                <option value="python">Python</option>
+                <option value="c">C</option>
+                <option value="java">Java</option>
+              </select>
+            </label>
+          </div>
+          <textarea v-model="source" :readonly="loading" spellcheck="false" aria-label="待评审代码" @input="clearResult"></textarea>
+          <div class="editor-foot">
+            <span>静态检查不会运行代码</span>
+            <button type="button" :disabled="loading" @click="review">{{ loading ? '分析中…' : '开始评审' }}</button>
+          </div>
+        </div>
         <div class="panel result"><div class="panel-head"><div><strong>评审结果</strong><small>仅供教学参考，由教师确认</small></div><span class="count">{{ count }} 条</span></div>
           <div v-if="loading" class="notice" role="status">正在读取评审结果…</div>
           <div v-else-if="error" class="notice error" role="alert">{{ error }}</div>
@@ -84,4 +121,7 @@ function restoreReview() {
 .review-lookup input { font: inherit; width: min(340px, 100%); border: 1px solid #767d8b; border-radius: 8px; padding: 8px; }
 .review-lookup input:focus-visible { outline: 2px solid #4b3cb0; outline-offset: 2px; }
 .review-record-id { font-size: 13px; overflow-wrap: anywhere; }
+.review-language { color: #34425a; font-size: .75rem; }
+.review-language select { min-height: 44px; margin-inline-start: 4px; border: 1px solid #767d8b; border-radius: 8px; background: #fff; color: inherit; font: inherit; padding-inline: 6px; }
+.review-language select:focus-visible, .editor textarea:focus-visible { outline: 2px solid #4b3cb0; outline-offset: -2px; }
 </style>

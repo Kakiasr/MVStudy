@@ -9,7 +9,7 @@ from sqlalchemy import select
 from werkzeug.exceptions import RequestEntityTooLarge
 
 from .records import ReviewRecord
-from .review_service import RULE_VERSION, review_source
+from .review_service import review_source, rule_version_for
 from .routes import _error, _review_payload, _validate_paste
 
 private_review_api = Blueprint("private_review", __name__, url_prefix="/api")
@@ -62,7 +62,7 @@ def create_private_review():
         creator_id=actor["user_id"],
         mode="paste",
         language=language,
-        rule_version=RULE_VERSION,
+        rule_version=rule_version_for(language),
         status="completed",
         findings=review_source(source, language),
     )
