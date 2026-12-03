@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 
 from flask import Blueprint, current_app, jsonify, request
 
-from .review_service import RULE_VERSION, review_source
+from .review_service import review_source, rule_version_for
 
 review_api = Blueprint("review_demo", __name__, url_prefix="/api")
 
@@ -62,7 +62,7 @@ def create_review():
     source, language = parsed
     review_id = str(uuid.uuid4())
     result = _review_payload(
-        review_id, body.get("submission_id"), language, RULE_VERSION,
+        review_id, body.get("submission_id"), language, rule_version_for(language),
         review_source(source, language), datetime.now(timezone.utc),
     )
     current_app.extensions["review_demo_records"][review_id] = result

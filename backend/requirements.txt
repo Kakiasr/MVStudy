@@ -1,6 +1,9 @@
 Flask>=3.0,<4
 Flask-Cors>=4,<6
 pyflakes>=3.4,<4
+tree-sitter==0.27.0
+tree-sitter-c==0.24.2
+tree-sitter-java==0.23.5
 openai-agents==0.25.0
 SQLAlchemy>=2.0,<3
 alembic>=1.17,<2

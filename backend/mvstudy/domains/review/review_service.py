@@ -8,7 +8,14 @@ from typing import Any
 from pyflakes.checker import Checker
 from pyflakes.messages import UndefinedName
 
+from .c_java_syntax import syntax_findings
+
 RULE_VERSION = "1.0"
+_SYNTAX_FILENAMES = {"c": "submission.c", "java": "Submission.java"}
+
+
+def rule_version_for(language: str) -> str:
+    return "1.1" if language in _SYNTAX_FILENAMES else RULE_VERSION
 
 
 def _finding(
@@ -68,12 +75,23 @@ def _check_python(source: str) -> list[dict[str, Any]]:
 
 def review_source(source: str, language: str) -> list[dict[str, Any]]:
     """Analyze source text without importing or executing the submitted code."""
-    findings = _check_python(source) if language == "python" else []
+    filename = _SYNTAX_FILENAMES.get(language, "submission.py" if language == "python" else "submission")
+    if language == "python":
+        findings = _check_python(source)
+    elif language in _SYNTAX_FILENAMES:
+        findings = [
+            _finding(issue.line, "warning", issue.title, issue.description,
+                     f"{language}/{issue.rule}", issue.suggestion, filename=filename)
+            for issue in syntax_findings(source, language)
+        ]
+    else:
+        findings = []
+
     for number, line in enumerate(source.splitlines(), start=1):
         if len(line) > 120:
             findings.append(_finding(
                 number, "info", "行长度较长", "该行超过120个字符。",
                 "style/line-length", "可考虑拆分这行以提升可读性。",
-                category="style", filename="submission.py" if language == "python" else "submission",
+                category="style", filename=filename,
             ))
     return findings
