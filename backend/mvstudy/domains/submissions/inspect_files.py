@@ -52,7 +52,7 @@ def _describe(name, data, size):
     }
 
 
-def _archive_members(data):
+def _archive_members(data, on_source):
     try:
         with ZipFile(BytesIO(data)) as archive:
             entries = archive.infolist()
@@ -89,13 +89,16 @@ def _archive_members(data):
                         source = b""
                         while member.read(64 * 1024):
                             pass
-                members.append(_describe(entry.filename, source, entry.file_size))
+                report = _describe(entry.filename, source, entry.file_size)
+                if on_source is not None and report["reviewable"]:
+                    on_source(report, source)
+                members.append(report)
             return members
     except (BadZipFile, EOFError, UnicodeError, NotImplementedError, zlib.error) as error:
         raise InspectionError("ZIP 文件已损坏或格式无效。") from error
 
 
-def inspect_attachment(name, data):
+def inspect_attachment(name, data, *, on_source=None):
     """Report one original attachment and its archive members, if any."""
     if len(_path_parts(name)) != 1 or name.endswith("/") or not name.strip():
         raise InspectionError("请使用有效的文件名。")
@@ -104,6 +107,6 @@ def inspect_attachment(name, data):
     if PurePosixPath(name).suffix.lower() == ".zip":
         return {
             "name": name, "kind": "archive", "byte_size": len(data), "language": None,
-            "reviewable": False, "reason": None, "members": _archive_members(data),
+            "reviewable": False, "reason": None, "members": _archive_members(data, on_source),
         }
     return {**_describe(name, data, len(data)), "members": []}
