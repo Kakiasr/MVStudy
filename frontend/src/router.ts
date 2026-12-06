@@ -7,6 +7,8 @@ import LoginPage from "./features/platform/LoginPage.vue";
 import { ReviewWorkbench } from "./features/review";
 import { currentActor, restoreSession } from "./features/platform/session";
 
+import InspectFilesPage from "./features/submissions/InspectFilesPage.vue";
+
 const router = createRouter({
   history: createWebHistory(),
   routes: [
@@ -14,6 +16,7 @@ const router = createRouter({
     { path: "/", name: "home", component: HomePage },
     { path: "/cases", name: "cases", component: CaseListPage, meta: { permission: "case.read" } },
     { path: "/cases/:caseId/versions/:version", name: "case-detail", component: CaseDetailPage, meta: { permission: "case.read" } },
+    { path: "/submissions/inspect-files", component: InspectFilesPage, meta: { permission: "submission.write" } },
     { path: "/reviews", name: "reviews", component: ReviewWorkbench, props: { authenticated: true } },
     { path: "/admin/users", name: "admin-users", component: AdminUsersPage, meta: { permission: "admin.users" } },
     { path: "/admin/roles", name: "admin-roles", component: AdminRolesPage, meta: { permission: "admin.roles" } },
