@@ -242,3 +242,60 @@ def test_published_assignment_grade_round_trip(app):
             "submission_id": sid, "status": "graded", **payload,
         }
     assert client.get(grade_path, headers=login(client, "s02")).status_code == 404
+
+
+def test_grade_waits_for_inflight_resubmission(app):
+    """Pause S1 before commit and verify T4 actually waits on its transaction."""
+    from threading import Event
+    from time import monotonic, sleep
+    from sqlalchemy import event
+
+    client = app.test_client()
+    student = login(client)
+    teacher = login(client, "t01", "Teach@123")
+    endpoint = f"/api/assignments/{DEMO_ASSIGNMENT}/submissions"
+    old, = client.get(endpoint, headers=student).json["items"]
+    grade_path = f"/api/submissions/{old['submission_id']}/grade"
+    original = client.get(grade_path, headers=student).json
+    fid = upload(client, student, "revision.py", b"x = 2")
+    inserted, release = Event(), Event()
+    writer_pid = None
+
+    def pause_insert(mapper, connection, target):
+        nonlocal writer_pid
+        writer_pid = connection.scalar(text("SELECT pg_backend_pid()"))
+        inserted.set()
+        assert release.wait(15), "test failed to release submission"
+
+    def grade_old():
+        return app.test_client().put(grade_path, headers=teacher, json={"score": 99})
+
+    event.listen(Submission, "after_insert", pause_insert)
+    try:
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            writer = pool.submit(submit, app.test_client(), student, DEMO_ASSIGNMENT, (fid, "code"))
+            try:
+                assert inserted.wait(5)
+                grader = pool.submit(grade_old)
+                deadline = monotonic() + 5
+                with app.extensions["engine"].connect() as observer:
+                    while not observer.scalar(text("""
+                        SELECT EXISTS (
+                            SELECT 1 FROM pg_stat_activity
+                            WHERE datname = current_database()
+                              AND :writer = ANY(pg_blocking_pids(pid))
+                        )
+                    """), {"writer": writer_pid}):
+                        observer.rollback()
+                        assert not grader.done(), "grading returned before the submission committed"
+                        assert monotonic() < deadline, "no grading transaction waiting on S1"
+                        sleep(0.02)
+            finally:
+                release.set()
+            assert writer.result().status_code == 201
+            response = grader.result()
+            assert response.status_code == 409
+            assert response.json["error"]["code"] == "stale_submission"
+    finally:
+        event.remove(Submission, "after_insert", pause_insert)
+    assert client.get(grade_path, headers=student).json == original
