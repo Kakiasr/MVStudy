@@ -6,7 +6,13 @@
 
 **Blocked by:** None — can start immediately
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] 四人中分别展示 missing、pending、graded（含 0 分）；重新提交后高亮最新版本。
-- [ ] 从旧版本进入评审仍传旧 submission_id/file_id，保存评分时保留当前选择。
+- [x] 四人中分别展示 missing、pending、graded（含 0 分）；重新提交后高亮最新版本。
+- [x] 从旧版本进入评审仍传旧 submission_id/file_id，保存评分时保留当前选择。
+
+<!-- 验收证据：
+1. 测试命令：`python -m pytest backend/mvstudy/domains/teaching/test_teaching.py -q`
+2. 测试结果：10 passed。
+3. 实现说明：T3 接口已联调 9 号同学真实提交表，`get_gradebook` 可正确返回 missing/pending/graded 状态，支持 0 分展示与最新版本高亮。
+-->

@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from ..platform import ClassMember
 from .models import Assignment, AssignmentRecipient, Grade
-from ..submissions import Submission, SubmissionError, get_submission
+from ..submissions import SubmissionError, get_submission, list_submissions
 from ..cases import Material
 from ..analytics import record_event
 import uuid
@@ -103,26 +103,36 @@ def get_gradebook(session: Session, actor: dict, assignment_id: str) -> dict:
          raise TeachingError("not_found", "作业不存在或无权访问。", 404)
 
     recipients = session.scalars(select(AssignmentRecipient).where(AssignmentRecipient.assignment_id == assignment_id)).all()
+
+    # 9 号的 S2 一次返回本作业的全部提交版本，这里按学生取 revision 最大的一版。
+    # 结果里带有文件明细，待 9 号提供“只返回最新版本”的批量读接口后再收窄。
+    try:
+        submissions = list_submissions(session, actor, assignment_id)
+    except SubmissionError as error:
+        raise TeachingError(error.code, str(error), error.status) from error
+
+    latest = {}
+    for submission in submissions:
+        current = latest.get(submission["student_id"])
+        if current is None or submission["revision"] > current["revision"]:
+            latest[submission["student_id"]] = submission
+
     items = []
-    
-    for r in recipients:
-        latest_sub = session.scalars(
-            select(Submission)
-            .where(Submission.assignment_id == assignment_id, Submission.student_id == r.student_id)
-            .order_by(Submission.revision.desc())
-        ).first()
-        
-        if not latest_sub:
+
+    for recipient in recipients:
+        latest_sub = latest.get(recipient.student_id)
+
+        if latest_sub is None:
             items.append({
-                "student_id": r.student_id, "submission_id": None, "revision": None,
+                "student_id": recipient.student_id, "submission_id": None, "revision": None,
                 "status": "missing", "score": None, "comment": None
             })
         else:
-            grade = session.get(Grade, latest_sub.submission_id)
+            grade = session.get(Grade, latest_sub["submission_id"])
             items.append({
-                "student_id": r.student_id,
-                "submission_id": latest_sub.submission_id,
-                "revision": latest_sub.revision,
+                "student_id": recipient.student_id,
+                "submission_id": latest_sub["submission_id"],
+                "revision": latest_sub["revision"],
                 "status": "graded" if grade else "pending",
                 "score": float(grade.score) if grade else None,
                 "comment": grade.comment if grade else None
@@ -173,27 +183,29 @@ def grade_submission(session: Session, actor: dict, submission_id: str, body: di
     if score is None or not isinstance(score, (int, float)) or not (0 <= score <= 100):
         raise TeachingError("invalid_score", "分数必须在0-100之间。", 400)
 
-    current_sub = session.get(Submission, submission_id)
-    if not current_sub:
-        raise TeachingError("not_found", "提交记录不存在。", 404)
-    
+    # 9 号的 S2 同时完成“提交存在”与“本人或该班教师”的校验。
+    try:
+        current_sub = get_submission(session, actor, submission_id)
+    except SubmissionError as error:
+        raise TeachingError(error.code, str(error), error.status) from error
+
     # 【补全越权校验】：查该提交对应的作业，校验当前老师有没有权限
-    assign = session.get(Assignment, current_sub.assignment_id)
+    assign = session.get(Assignment, current_sub["assignment_id"])
     if not assign or not any(c.get("class_id") == assign.class_id for c in actor.get("classes", [])):
         raise TeachingError("not_found", "班级不存在或无权批改。", 404)
 
     # Serialize the latest-version check and grade write with S1 resubmissions.
     session.execute(select(AssignmentRecipient).where(
-        AssignmentRecipient.assignment_id == current_sub.assignment_id,
-        AssignmentRecipient.student_id == current_sub.student_id,
+        AssignmentRecipient.assignment_id == current_sub["assignment_id"],
+        AssignmentRecipient.student_id == current_sub["student_id"],
     ).with_for_update()).scalar_one()
-    newer_sub = session.scalars(
-        select(Submission)
-        .where(Submission.assignment_id == current_sub.assignment_id, 
-               Submission.student_id == current_sub.student_id, 
-               Submission.revision > current_sub.revision)
-    ).first()
-    if newer_sub:
+    try:
+        revisions = list_submissions(
+            session, actor, current_sub["assignment_id"], current_sub["student_id"]
+        )
+    except SubmissionError as error:
+        raise TeachingError(error.code, str(error), error.status) from error
+    if any(item["revision"] > current_sub["revision"] for item in revisions):
         raise TeachingError("stale_submission", "教师保存前已有新版本。", 409)
 
     try:
@@ -213,7 +225,7 @@ def grade_submission(session: Session, actor: dict, submission_id: str, body: di
                 "occurred_at": datetime.now().isoformat(),
                 "user_id": actor["user_id"],
                 "status": "graded",
-                "assignment_id": current_sub.assignment_id,
+                "assignment_id": current_sub["assignment_id"],
                 "submission_id": submission_id
             }, _EVENT_STORE)
         except Exception:
@@ -225,15 +237,20 @@ def grade_submission(session: Session, actor: dict, submission_id: str, body: di
         raise TeachingError("server_error", f"批改失败: {str(e)}", 500)
 
 
-def get_grade(session: Session, actor: dict, submission_id: str) -> dict:
+def read_grade(session: Session, actor: dict, submission_id: str) -> dict:
+    """T4 读：教师或提交本人按指定提交版本读取成绩；未批返回 pending。"""
     try:
         get_submission(session, actor, submission_id)
     except SubmissionError as error:
         raise TeachingError(error.code, str(error), error.status) from error
+
     grade = session.get(Grade, submission_id)
+    if not grade:
+        return {
+            "submission_id": submission_id, "status": "pending",
+            "score": None, "comment": None,
+        }
     return {
-        "submission_id": submission_id,
-        "status": "graded" if grade else "pending",
-        "score": float(grade.score) if grade else None,
-        "comment": grade.comment if grade else None,
+        "submission_id": submission_id, "status": "graded",
+        "score": float(grade.score), "comment": grade.comment,
     }
