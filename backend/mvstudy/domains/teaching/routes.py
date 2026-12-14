@@ -6,8 +6,9 @@ from .services import (
     create_assignment, 
     get_gradebook, 
     grade_submission,
-    list_assignments,   # <--- 新增
-    get_assignment      # <--- 新增
+    list_assignments,
+    get_assignment,
+    get_grade,
 )
 
 teaching_api = Blueprint("teaching", __name__, url_prefix="/api")
@@ -78,3 +79,15 @@ def fetch_assignment_detail(assignment_id: str):
         return _error(e)
     finally:
         session.close()
+
+
+@teaching_api.get("/submissions/<submission_id>/grade")
+def fetch_grade(submission_id: str):
+    actor = _actor()
+    if not actor:
+        return _error(TeachingError("unauthenticated", "请先登录。", 401))
+    with _session() as session:
+        try:
+            return jsonify(get_grade(session, actor, submission_id)), 200, {"Cache-Control": "no-store"}
+        except TeachingError as error:
+            return _error(error)

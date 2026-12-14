@@ -113,6 +113,9 @@ def test_browser_api_chain_version_grade_source_and_permissions(app):
     grade = client.get(old + "/grade", headers=student).json
     assert grade["score"] == 0 and grade["status"] == "graded" and grade["comment"]
     assert client.get(new + "/grade", headers=student).json["status"] == "pending"
+    assert client.put(old + "/grade", headers=teacher, json={"score": 99}).status_code == 409
+    assert client.get(old + "/grade", headers=student).json == grade
+    assert client.get(old + "/grade", headers=outside_teacher).status_code == 404
     assert client.get(old + "/grade", headers=other).status_code == 404
     assert client.get(new, headers=other).status_code == 404
     assert client.get(new + f"/files/{file_id}", headers=other).status_code == 404
@@ -133,6 +136,9 @@ def test_browser_api_chain_version_grade_source_and_permissions(app):
 
     with factory.begin() as session:
         session.execute(text("DELETE FROM class_members WHERE user_id = 'u-s01' AND class_id = 'c1'"))
+    assert client.get("/api/assignments", headers=student).json["items"] == []
+    assert client.get(f"/api/assignments/{DEMO_ASSIGNMENT}", headers=student).status_code == 404
+    assert client.get(old + "/grade", headers=student).status_code == 404
     assert client.get(new, headers=student).status_code == 404
     assert submit(client, student, DEMO_ASSIGNMENT, (file_id, "archive")).status_code == 404
 
@@ -192,3 +198,47 @@ def test_concurrent_submit_and_event_retry(app):
         assert attempted[0] in delivered
         assert all(event["status"] == "submitted" for event in delivered.values())
         assert deliver_submission_events(session, collector) == 0
+
+
+def test_published_assignment_grade_round_trip(app):
+    from datetime import datetime, timedelta, timezone
+    from mvstudy.domains.cases.seed import seed as seed_case
+
+    with app.app_context(), app.extensions["session_factory"]() as session:
+        case_id = seed_case(session)
+    client = app.test_client()
+    student = login(client)
+    teacher = login(client, "t01", "Teach@123")
+    outside = login(client, "t02", "Teach@123")
+    published = client.post("/api/assignments", headers=teacher, json={
+        "class_id": "c1", "case_id": case_id, "version": 1, "kind": "experiment",
+        "title": "实验", "instructions": "上传源码",
+        "due_at": (datetime.now(timezone.utc) + timedelta(days=1)).isoformat(),
+    })
+    assert published.status_code == 201, published.json
+    aid = published.json["assignment_id"]
+    path = f"/api/assignments/{aid}"
+    assert client.get(path, headers=student).json["title"] == "实验"
+
+    def gradebook():
+        rows = client.get(path + "/gradebook", headers=teacher).json["items"]
+        assert len(rows) == published.json["recipient_count"]
+        return {row["student_id"]: row["status"] for row in rows}
+
+    assert gradebook()["u-s01"] == "missing"
+    fid = upload(client, student, "main.py", b"x = 1")
+    sid = submit(client, student, aid, (fid, "code")).json["submission_id"]
+    grade_path = f"/api/submissions/{sid}/grade"
+    assert gradebook()["u-s01"] == "pending"
+    assert client.get(grade_path, headers=student).json == {
+        "submission_id": sid, "status": "pending", "score": None, "comment": None,
+    }
+    payload = {"score": 0, "comment": "请复查参数"}
+    assert client.put(grade_path, headers=outside, json=payload).status_code == 404
+    assert client.put(grade_path, headers=teacher, json=payload).status_code == 200
+    assert gradebook()["u-s01"] == "graded"
+    for reader in (student, teacher):
+        assert client.get(grade_path, headers=reader).json == {
+            "submission_id": sid, "status": "graded", **payload,
+        }
+    assert client.get(grade_path, headers=login(client, "s02")).status_code == 404

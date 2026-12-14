@@ -4,11 +4,11 @@ from datetime import datetime
 from decimal import Decimal
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-from ..platform.models import ClassMember
+from ..platform import ClassMember
 from .models import Assignment, AssignmentRecipient, Grade
-from ..submissions.models import Submission
-from ..cases.models import Material
-from ..analytics.events import record_event, InvalidEvent, EventConflict
+from ..submissions import Submission, SubmissionError, get_submission
+from ..cases import Material
+from ..analytics import record_event
 import uuid
 
 # 模块级字典，暂存事件（等 8 号接入真实数据库后替换）
@@ -130,16 +130,19 @@ def get_gradebook(session: Session, actor: dict, assignment_id: str) -> dict:
             
     return {"items": items}
 
+def _visible_assignments(actor):
+    role = actor.get("role_id")
+    classes = [c["class_id"] for c in actor["classes"] if c["relation"] == role]
+    query = select(Assignment).where(Assignment.class_id.in_(classes))
+    if role == "teacher" and "grade.write" in actor["permissions"]:
+        return query.where(Assignment.teacher_id == actor["user_id"])
+    if role == "student" and "submission.write" in actor["permissions"]:
+        return query.join(AssignmentRecipient).where(AssignmentRecipient.student_id == actor["user_id"])
+    return query.where(False)
+
+
 def list_assignments(session: Session, actor: dict) -> list:
-    if actor.get("role_id") == "teacher":
-        rows = session.scalars(select(Assignment).where(Assignment.teacher_id == actor["user_id"])).all()
-    else:
-        rows = session.scalars(
-            select(Assignment)
-            .join(AssignmentRecipient, Assignment.assignment_id == AssignmentRecipient.assignment_id)
-            .where(AssignmentRecipient.student_id == actor["user_id"])
-        ).all()
-    
+    rows = session.scalars(_visible_assignments(actor).order_by(Assignment.due_at.desc(), Assignment.assignment_id))
     return [{
         "assignment_id": r.assignment_id, "class_id": r.class_id, "case_id": r.case_id,
         "version": r.version, "kind": r.kind, "title": r.title, 
@@ -147,16 +150,9 @@ def list_assignments(session: Session, actor: dict) -> list:
     } for r in rows]
 
 def get_assignment(session: Session, actor: dict, assignment_id: str) -> dict:
-    assign = session.get(Assignment, assignment_id)
+    assign = session.scalar(_visible_assignments(actor).where(Assignment.assignment_id == assignment_id))
     if not assign:
-        raise TeachingError("not_found", "作业不存在。", 404)
-    
-    if actor.get("role_id") == "teacher" and assign.teacher_id != actor["user_id"]:
-         raise TeachingError("not_found", "作业不存在或无权访问。", 404)
-    elif actor.get("role_id") == "student":
-        recip = session.get(AssignmentRecipient, (assignment_id, actor["user_id"]))
-        if not recip:
-            raise TeachingError("not_found", "作业不存在或无权访问。", 404)
+        raise TeachingError("not_found", "作业不存在或无权访问。", 404)
 
     result = {
         "assignment_id": assign.assignment_id, "class_id": assign.class_id,
@@ -186,6 +182,11 @@ def grade_submission(session: Session, actor: dict, submission_id: str, body: di
     if not assign or not any(c.get("class_id") == assign.class_id for c in actor.get("classes", [])):
         raise TeachingError("not_found", "班级不存在或无权批改。", 404)
 
+    # Serialize the latest-version check and grade write with S1 resubmissions.
+    session.execute(select(AssignmentRecipient).where(
+        AssignmentRecipient.assignment_id == current_sub.assignment_id,
+        AssignmentRecipient.student_id == current_sub.student_id,
+    ).with_for_update()).scalar_one()
     newer_sub = session.scalars(
         select(Submission)
         .where(Submission.assignment_id == current_sub.assignment_id, 
@@ -222,3 +223,17 @@ def grade_submission(session: Session, actor: dict, submission_id: str, body: di
     except Exception as e:
         session.rollback()
         raise TeachingError("server_error", f"批改失败: {str(e)}", 500)
+
+
+def get_grade(session: Session, actor: dict, submission_id: str) -> dict:
+    try:
+        get_submission(session, actor, submission_id)
+    except SubmissionError as error:
+        raise TeachingError(error.code, str(error), error.status) from error
+    grade = session.get(Grade, submission_id)
+    return {
+        "submission_id": submission_id,
+        "status": "graded" if grade else "pending",
+        "score": float(grade.score) if grade else None,
+        "comment": grade.comment if grade else None,
+    }

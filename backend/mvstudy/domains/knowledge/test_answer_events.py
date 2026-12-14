@@ -4,7 +4,7 @@
 """
 import unittest
 
-from ..analytics.events import record_event
+from ..analytics import record_event
 from .fixtures import COURSE_MATERIALS, STUDENT
 from .service import answer_question
 

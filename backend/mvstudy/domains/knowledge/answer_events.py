@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from ..analytics.events import record_event
+from ..analytics import record_event
 from .service import answer_question
 
 
