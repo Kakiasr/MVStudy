@@ -33,6 +33,8 @@ python -m flask --app mvstudy.domains.submissions.demo:create_demo_app run --hos
 | 任务四、七 | S2 读取提交及版本附件。域公开入口提供 `list_submissions(session, actor, assignment_id, student_id=None)`、`get_submission(session, actor, submission_id)`、`read_submission_text(session, actor, submission_id, file_id)`。`SubmissionError` 携带 code、status 和错误文本。教师下载走 `GET /api/submissions/{submission_id}/files/{file_id}`。 |
 | 任务八 | S1 与 `submission_events` 在同一数据库事务提交。正式 worker 调用 `deliver_submission_events(session, record_event)`，使用任务八的持久 E1 接收方。异常时重放原 event_id，由 E1 去重。 |
 
+批改名单与保存前的最新版本检查调用 `list_latest_submissions(session, actor, assignment_id, student_id=None)`。每名已提交学生只返回最新一版的 student_id、submission_id 和 revision，不加载附件。未交学生由教学域固定名单补齐。学生历史页仍使用完整的 S2 列表。
+
 单附件最多 10 MiB，每次最多 10 项、合计 20 MiB。ZIP 最多 200 个成员、展开最多 50 MiB，单个可评审源码最多 512 KiB。独立源码及 ZIP 子文件支持 Python、C 和 Java 的 UTF-8 文本。附件上传成功后，由 S1 确认其属于当前用户并建立版本关联。S1 失败不会新增提交记录或成功事件，已经通过 F1 上传的原附件可在原表单重试时复用。
 
 ## 自动验证

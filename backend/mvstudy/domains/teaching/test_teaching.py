@@ -54,7 +54,7 @@ class TeachingTest(unittest.TestCase):
         )
 
         with patch.object(services, "get_submission", return_value=submission()), \
-                patch.object(services, "list_submissions", return_value=[submission()]):
+                patch.object(services, "list_latest_submissions", return_value=[submission()]):
             resp = self.client.put("/api/submissions/s1/grade", json={"score": 95, "comment": "很棒"})
 
         self.assertEqual(resp.status_code, 200)
@@ -67,8 +67,8 @@ class TeachingTest(unittest.TestCase):
         )
 
         with patch.object(services, "get_submission", return_value=submission()), \
-                patch.object(services, "list_submissions",
-                             return_value=[submission(revision=1), submission(submission_id="s2", revision=2)]):
+                patch.object(services, "list_latest_submissions",
+                             return_value=[submission(submission_id="s2", revision=2)]):
             resp = self.client.put("/api/submissions/s1/grade", json={"score": 90})
 
         self.assertEqual(resp.status_code, 409)
@@ -81,7 +81,7 @@ class TeachingTest(unittest.TestCase):
         )
 
         with patch.object(services, "get_submission", return_value=submission()), \
-                patch.object(services, "list_submissions", return_value=[submission()]):
+                patch.object(services, "list_latest_submissions", return_value=[submission()]):
             resp = self.client.put("/api/submissions/s1/grade", json={"score": 90})
 
         self.assertEqual(resp.status_code, 404)
@@ -113,7 +113,7 @@ class TeachingTest(unittest.TestCase):
         self.mock_session.scalars.return_value.all.return_value = [mock_r1]
 
         # 3. 该学生没有提交
-        with patch.object(services, "list_submissions", return_value=[]):
+        with patch.object(services, "list_latest_submissions", return_value=[]):
             resp = self.client.get("/api/assignments/a1/gradebook")
 
         self.assertEqual(resp.status_code, 200)
@@ -129,8 +129,7 @@ class TeachingTest(unittest.TestCase):
         mock_r1.student_id = "u-s01"
         self.mock_session.scalars.return_value.all.return_value = [mock_r1]
 
-        with patch.object(services, "list_submissions", return_value=[
-            submission(submission_id="s1", revision=1),
+        with patch.object(services, "list_latest_submissions", return_value=[
             submission(submission_id="s2", revision=2),
         ]):
             resp = self.client.get("/api/assignments/a1/gradebook")

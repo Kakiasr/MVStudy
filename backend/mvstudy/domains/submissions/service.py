@@ -204,6 +204,26 @@ def _details(session, row):
     }
 
 
+def list_latest_submissions(session, actor, assignment_id, student_id=None):
+    """S2 gradebook projection, one row per authorized student who submitted."""
+    allowed_student = _access(session, actor, assignment_id, student_id)
+    rank = func.row_number().over(
+        partition_by=Submission.student_id, order_by=Submission.revision.desc(),
+    ).label("position")
+    versions = select(
+        Submission.student_id, Submission.submission_id, Submission.revision, rank,
+    ).where(Submission.assignment_id == assignment_id)
+    if allowed_student is not None:
+        versions = versions.where(Submission.student_id == allowed_student)
+    ranked = versions.subquery().c
+    query = (
+        select(ranked.student_id, ranked.submission_id, ranked.revision)
+        .where(ranked.position == 1)
+        .order_by(ranked.student_id)
+    )
+    return [dict(row) for row in session.execute(query).mappings()]
+
+
 def list_submissions(session, actor, assignment_id, student_id=None):
     allowed_student = _access(session, actor, assignment_id, student_id)
     query = select(Submission).where(Submission.assignment_id == assignment_id)

@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from ..platform import ClassMember
 from .models import Assignment, AssignmentRecipient, Grade
-from ..submissions import SubmissionError, get_submission, list_submissions
+from ..submissions import SubmissionError, get_submission, list_latest_submissions
 from ..cases import Material
 from ..analytics import record_event
 import uuid
@@ -104,19 +104,12 @@ def get_gradebook(session: Session, actor: dict, assignment_id: str) -> dict:
 
     recipients = session.scalars(select(AssignmentRecipient).where(AssignmentRecipient.assignment_id == assignment_id)).all()
 
-    # 9 号的 S2 一次返回本作业的全部提交版本，这里按学生取 revision 最大的一版。
-    # 结果里带有文件明细，待 9 号提供“只返回最新版本”的批量读接口后再收窄。
     try:
-        submissions = list_submissions(session, actor, assignment_id)
+        submissions = list_latest_submissions(session, actor, assignment_id)
     except SubmissionError as error:
         raise TeachingError(error.code, str(error), error.status) from error
 
-    latest = {}
-    for submission in submissions:
-        current = latest.get(submission["student_id"])
-        if current is None or submission["revision"] > current["revision"]:
-            latest[submission["student_id"]] = submission
-
+    latest = {row["student_id"]: row for row in submissions}
     items = []
 
     for recipient in recipients:
@@ -200,7 +193,7 @@ def grade_submission(session: Session, actor: dict, submission_id: str, body: di
         AssignmentRecipient.student_id == current_sub["student_id"],
     ).with_for_update()).scalar_one()
     try:
-        revisions = list_submissions(
+        revisions = list_latest_submissions(
             session, actor, current_sub["assignment_id"], current_sub["student_id"]
         )
     except SubmissionError as error:

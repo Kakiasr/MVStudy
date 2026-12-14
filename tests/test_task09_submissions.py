@@ -321,3 +321,51 @@ def test_grade_waits_for_inflight_resubmission(app):
     finally:
         event.remove(Submission, "after_insert", pause_insert)
     assert client.get(grade_path, headers=student).json == original
+
+
+def test_latest_versions_exclude_history_and_attachments(app):
+    from sqlalchemy import event
+    from mvstudy.domains.submissions import list_latest_submissions
+
+    client = app.test_client()
+    student = login(client)
+    peer = login(client, "s02")
+    factory = app.extensions["session_factory"]
+    with factory.begin() as session:
+        session.execute(text("""
+            INSERT INTO assignment_recipients (assignment_id, student_id)
+            VALUES (:aid, 'u-s02')
+        """), {"aid": DEMO_FRESH})
+
+    def send(headers, source):
+        fid = upload(client, headers, "main.py", source)
+        result = submit(client, headers, DEMO_FRESH, (fid, "code"))
+        assert result.status_code == 201
+        return result.json["submission_id"]
+
+    send(student, b"x = 1")
+    peer_id = send(peer, b"x = 2")
+    student_id = send(student, b"x = 3")
+    expected = [
+        {"student_id": "u-s01", "submission_id": student_id, "revision": 2},
+        {"student_id": "u-s02", "submission_id": peer_id, "revision": 1},
+    ]
+    with factory() as session:
+        teacher = load_current_actor(session, "u-t01")
+        owner = load_current_actor(session, "u-s01")
+        outside = load_current_actor(session, "u-t02")
+        statements = []
+
+        @event.listens_for(session.connection(), "before_cursor_execute")
+        def capture(conn, cursor, statement, parameters, context, executemany):
+            statements.append(statement.lower())
+
+        assert list_latest_submissions(session, teacher, DEMO_FRESH) == expected
+        assert sum("from submissions" in sql for sql in statements) == 1
+        assert not any("submission_files" in sql for sql in statements)
+        assert list_latest_submissions(session, teacher, DEMO_FRESH, "u-s02") == expected[1:]
+        assert list_latest_submissions(session, owner, DEMO_FRESH) == expected[:1]
+        for actor, target in [(owner, "u-s02"), (outside, None)]:
+            with pytest.raises(SubmissionError) as error:
+                list_latest_submissions(session, actor, DEMO_FRESH, target)
+            assert error.value.status == 404
