@@ -7,7 +7,8 @@ from .services import (
     get_gradebook, 
     grade_submission,
     list_assignments, # <--- 新增
-    get_assignment    # <--- 新增
+    get_assignment,   # <--- 新增
+    read_grade
 )
 
 __all__ = [
@@ -20,5 +21,6 @@ __all__ = [
     "get_gradebook",
     "grade_submission",
     "list_assignments",
-    "get_assignment"
+    "get_assignment",
+    "read_grade"
 ]
