@@ -15,3 +15,5 @@
 **联调证据（d6208fa、503b2ee）** 迁移 0006 已建立固定名单复合外键。通过正式 T1 发布任务并经 S1 提交。并发重交得到版本 1 和 2，历史源码、原包下载、文件混配、截止、失败回滚与事件重放测试均通过。16 未关闭，保留本票。生产 F1 容量和持久 E1 接收方仍待对应域确认。
 
 2026-12-14 按[联调说明](../../../backend/mvstudy/domains/submissions/README.md)配置 PostgreSQL 16，设置独立 TEST_DATABASE_URL 和 TASK09_TEST_DATABASE_URL。运行 `PYTHONPATH=backend python -m pytest backend/mvstudy/domains tests -q -rs`，338 passed。`npm run build --prefix frontend`、`python tools/check_layout.py` 均通过。
+
+**并发验收（f4553e4）** 在 PostgreSQL 16 暂停未提交的 v2 写事务，通过 pg_blocking_pids 确认 v1 评分正在等待。放行 v2 后，评分返回 409 stale_submission，v1 原分与评语不变。移除评分锁的临时副本未通过此测试。上述全量命令复跑 339 passed。
