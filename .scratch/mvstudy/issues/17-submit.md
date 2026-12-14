@@ -17,3 +17,5 @@
 2026-12-14 按[联调说明](../../../backend/mvstudy/domains/submissions/README.md)配置 PostgreSQL 16，设置独立 TEST_DATABASE_URL 和 TASK09_TEST_DATABASE_URL。运行 `PYTHONPATH=backend python -m pytest backend/mvstudy/domains tests -q -rs`，338 passed。`npm run build --prefix frontend`、`python tools/check_layout.py` 均通过。
 
 **并发验收（f4553e4）** 在 PostgreSQL 16 暂停未提交的 v2 写事务，通过 pg_blocking_pids 确认 v1 评分正在等待。放行 v2 后，评分返回 409 stale_submission，v1 原分与评语不变。移除评分锁的临时副本未通过此测试。上述全量命令复跑 339 passed。
+
+**上传边界（dce4be7）** 正式应用默认配置下，Playwright 验证 524289 字节 ZIP 仍可预览源码并提示超限、禁用提交。重选 524288 字节 ZIP 后提交成功，第 1 版待批。全量回归 340 passed，前端构建及结构检查通过。未修改部署环境的容量设置。
