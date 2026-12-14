@@ -89,3 +89,13 @@ def test_unsupported_contents_are_listed_with_reason(client):
 def test_preview_requires_submission_permission(client):
     assert preview(client, "a.py", b"pass", role=None).status_code == 401
     assert preview(client, "a.py", b"pass", role="teacher").status_code == 403
+
+
+def test_preview_preserves_members_and_reports_effective_upload_limit(client):
+    data = archive(("main.py", b"x = 1"))
+    client.application.config["MAX_FILE_BYTES"] = len(data) - 1
+    report = preview(client, "work.zip", data).json
+    assert report["members"][0]["reviewable"]
+    assert report["upload_limit_bytes"] == len(data) - 1
+    client.application.config["MAX_FILE_BYTES"] = 20 * 1024**2
+    assert preview(client, "work.zip", data).json["upload_limit_bytes"] == inspect_files.MAX_UPLOAD_BYTES

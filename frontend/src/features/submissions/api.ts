@@ -10,7 +10,14 @@ type FileDescription = {
   reason: "unsupported_type" | "source_too_large" | "unsupported_encoding" | null;
 };
 
-export type AttachmentReport = FileDescription & { members: FileDescription[] };
+export type AttachmentReport = FileDescription & { members: FileDescription[]; upload_limit_bytes?: number };
+
+export function uploadWarning(report: AttachmentReport) {
+  const limit = report.upload_limit_bytes;
+  if (limit === undefined || report.byte_size <= limit) return "";
+  const size = limit % 1024 === 0 ? `${limit / 1024} KiB` : `${limit} 字节`;
+  return `超过当前单附件上传上限（${size}），请减小文件后重新选择。`;
+}
 
 export function inspectFile(file: File, signal: AbortSignal): Promise<AttachmentReport> {
   const body = new FormData();

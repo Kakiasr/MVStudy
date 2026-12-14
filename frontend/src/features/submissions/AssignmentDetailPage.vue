@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import {
   downloadAttachment, getAssignment, getGrade, gradeLabel, inspectFile, listSubmissions, readableTime,
-  submitAssignment, uploadFile, type Assignment, type AttachmentReport, type Grade, type Submission,
+  submitAssignment, uploadFile, uploadWarning, type Assignment, type AttachmentReport, type Grade, type Submission,
 } from "./api";
 import "./assignments.css";
 
@@ -117,7 +117,7 @@ async function changeFiles(event: Event) {
       const report = await inspectFile(item.file, controller.signal);
       if (controller.signal.aborted) return;
       item.report = report;
-      if (report.kind === "other") item.error = "请选择源码、ZIP 或结果图。";
+      item.error = report.kind === "other" ? "请选择源码、ZIP 或结果图。" : uploadWarning(report);
     } catch (reason) {
       if (controller.signal.aborted) return;
       item.error = errorMessage(reason);
@@ -197,12 +197,12 @@ onBeforeUnmount(() => {
               <template v-else>
                 <span v-if="item.report.reviewable"> · 可评审</span>
                 <span v-else> · 可提交为附件</span>
-                <ul v-if="item.report.members.length">
-                  <li v-for="member in item.report.members" :key="member.name">
-                    {{ member.name }} · {{ member.reviewable ? "可评审" : "随原包保留" }}
-                  </li>
-                </ul>
               </template>
+              <ul v-if="item.report?.members.length">
+                <li v-for="member in item.report.members" :key="member.name">
+                  {{ member.name }} · {{ member.reviewable ? "可评审" : "随原包保留" }}
+                </li>
+              </ul>
             </li>
           </ul>
           <button v-if="selected.length" type="button" :disabled="submitting" @click="selection?.abort(); selected = []">清空附件</button>

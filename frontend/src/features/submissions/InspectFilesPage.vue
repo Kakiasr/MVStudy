@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onBeforeUnmount, ref } from "vue";
-import { inspectFile, type AttachmentReport } from "./api";
+import { inspectFile, uploadWarning, type AttachmentReport } from "./api";
 
 type Selection = { name: string; report?: AttachmentReport; error?: string };
 const selections = ref<Selection[]>([]);
@@ -43,7 +43,7 @@ onBeforeUnmount(() => inspection?.abort());
   <main class="inspection">
     <RouterLink to="/">返回首页</RouterLink>
     <h1>作业附件预检</h1>
-    <p>支持检查 Python、C、Java 源码、ZIP 包和结果图。每个附件最多 10 MiB，ZIP 最多 200 项、展开最多 50 MiB。</p>
+    <p>支持检查 Python、C、Java 源码、ZIP 包和结果图。预检时每个附件最多 10 MiB，ZIP 最多 200 项、展开最多 50 MiB。</p>
     <p>预检完成后，附件仍处于待提交状态。</p>
     <label for="attachments">选择待提交附件</label>
     <input id="attachments" type="file" multiple @change="selectFiles" />
@@ -56,6 +56,7 @@ onBeforeUnmount(() => inspection?.abort());
           <p v-if="item.report.kind === 'archive'">原始 ZIP · {{ item.report.byte_size }} 字节</p>
           <p v-else-if="item.report.reviewable">可评审 · {{ item.report.language }} · UTF-8</p>
           <p v-else>{{ item.report.reason ? reasons[item.report.reason] : "" }}</p>
+          <p v-if="uploadWarning(item.report)" class="error">{{ uploadWarning(item.report) }}</p>
           <ul v-if="item.report.members.length">
             <li v-for="member in item.report.members" :key="member.name">
               {{ member.name }} ·

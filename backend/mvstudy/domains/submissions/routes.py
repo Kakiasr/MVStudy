@@ -2,7 +2,7 @@ from io import BytesIO
 
 from flask import Blueprint, current_app, g, jsonify, request, send_file
 
-from mvstudy.domains.platform import safe_name
+from mvstudy.domains.platform import file_upload_limit, safe_name
 
 from . import inspect_files, SubmissionError
 from .service import create_submission, download_submission_file, get_submission, list_submissions
@@ -36,6 +36,7 @@ def inspect_selected_file():
     except inspect_files.InspectionError as error:
         code = "payload_too_large" if error.status == 413 else "invalid_files"
         return _error(code, str(error), error.status)
+    report["upload_limit_bytes"] = min(file_upload_limit(), inspect_files.MAX_UPLOAD_BYTES)
     return jsonify(report), 200, {"Cache-Control": "no-store"}
 
 

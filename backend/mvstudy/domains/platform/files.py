@@ -52,7 +52,7 @@ class InvalidFile(Exception):
         self.message = message
 
 
-def _file_limit() -> int:
+def file_upload_limit() -> int:
     try:
         config = current_app.config
         configured = config.get("MAX_FILE_BYTES") or config.get("MAX_CONTENT_LENGTH")
@@ -111,7 +111,7 @@ def _stage_file(
     if not isinstance(data, bytes):
         raise InvalidFile("文件内容必须是字节。")
 
-    limit = _file_limit() if max_bytes is None else int(max_bytes)
+    limit = file_upload_limit() if max_bytes is None else int(max_bytes)
     if len(data) > limit:
         raise FileTooLarge()
 
