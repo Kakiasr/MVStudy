@@ -241,7 +241,29 @@ def test_published_assignment_grade_round_trip(app):
         assert client.get(grade_path, headers=reader).json == {
             "submission_id": sid, "status": "graded", **payload,
         }
-    assert client.get(grade_path, headers=login(client, "s02")).status_code == 404
+
+    replacement = upload(client, student, "main.py", b"x = 2")
+    second = submit(client, student, aid, (replacement, "code"))
+    assert second.status_code == 201 and second.json["revision"] == 2
+    latest = second.json["submission_id"]
+    assert latest != sid
+    assert gradebook()["u-s01"] == "pending"
+    history = client.get(path + "/submissions", headers=student).json["items"]
+    assert [item["submission_id"] for item in history] == [latest, sid]
+    assert client.get(f"/api/submissions/{latest}/grade", headers=student).json == {
+        "submission_id": latest, "status": "pending", "score": None, "comment": None,
+    }
+    assert client.put(grade_path, headers=teacher, json={"score": 90}).status_code == 409
+    assert client.get(grade_path, headers=student).json == {
+        "submission_id": sid, "status": "graded", **payload,
+    }
+    peer = login(client, "s02")
+    assert client.get(path, headers=peer).status_code == 200
+    assert client.get(path + "/submissions", headers=peer).json["items"] == []
+    for version, file_id in [(sid, fid), (latest, replacement)]:
+        base = f"/api/submissions/{version}"
+        for suffix in ("", "/grade", f"/files/{file_id}"):
+            assert client.get(base + suffix, headers=peer).status_code == 404
 
 
 def test_grade_waits_for_inflight_resubmission(app):
