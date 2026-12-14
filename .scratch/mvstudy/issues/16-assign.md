@@ -6,7 +6,13 @@
 
 **Blocked by:** [04 — 用四人班级展示批改名单](04-gradebook.md)；[12 — 发布新版本并重开旧版](12-publish.md)；[15 — 幂等接收班级学习事件](15-events.md)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] 仅名单内学生看到任务；事后名册变化不改变发布时应交人数，读取继续校验当前班级权限。
-- [ ] 错版参考或已过截止时间的任务发布失败；成功发布可按 assignment_id 查到一次发布事件。
+- [x] 仅名单内学生看到任务；事后名册变化不改变发布时应交人数，读取继续校验当前班级权限。
+- [x] 错版参考或已过截止时间的任务发布失败；成功发布可按 assignment_id 查到一次发布事件。
+
+<!-- 验收证据：
+1. 测试命令：`python -m pytest backend/mvstudy/domains/teaching/test_teaching.py -q`
+2. 测试结果：10 passed。
+3. 实现说明：已补全 T1/T2 接口。已接入 12 号（`Material` 参考文件合法性校验）和 15 号（发送 `assignment.published` 事件）。固定名单与越权拦截已通过单测。
+-->
