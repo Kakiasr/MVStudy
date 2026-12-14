@@ -11,4 +11,6 @@
 - [ ] 先批 v1 再交 v2：列表显示 v2 待批，历史 v1 仍显示原分和评语。
 - [ ] 更换学生账号，无法通过链接访问原作业的附件、评语或成绩。
 
-**本地联调证据：** 「我的任务」与任务详情已接入 T2、S1/S2 和 T4。浏览器使用独立 PostgreSQL 演示库实际重交 ZIP 与结果图，v2 显示待批，切换 v1 仍显示 0 分与原评语。集成测试验证另一个学生直接请求旧版成绩或附件时返回 404。正式合入仍需任务四提供 T2/T4。启动和接口见 [任务九联调说明](../../../backend/mvstudy/domains/submissions/README.md)。
+**联调证据（d6208fa、503b2ee）** 已使用正式 T2/T4 路由。Playwright 重交 ZIP 后重新登录，列表显示第 2 版待批，历史第 1 版仍显示 0 分和原评语。数据库测试另验证教师写入 0 分后双方回读、旧版评分 409、其他学生读取附件或成绩 404、退班后不可读。18 未关闭，保留本票。
+
+2026-12-14 按[联调说明](../../../backend/mvstudy/domains/submissions/README.md)配置 PostgreSQL 16，设置独立 TEST_DATABASE_URL 和 TASK09_TEST_DATABASE_URL。运行 `PYTHONPATH=backend python -m pytest backend/mvstudy/domains tests -q -rs`，338 passed。`npm run build --prefix frontend`、`python tools/check_layout.py` 均通过。

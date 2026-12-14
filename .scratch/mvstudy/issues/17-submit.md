@@ -12,4 +12,6 @@
 - [ ] 截止后返回 409；上传失败无成功提交事件；混配 submission_id/file_id 或访问他人文件得 404。
 - [ ] 独立 .py 与合法包内成员都可经 S3 读取；原包可按权限下载。
 
-**本地联调证据：** S1/S2/S3、版本附件下载和持久 E1 待投递记录已接入。独立 PostgreSQL 演示库提供固定名单与截止时间。集成测试验证并发重交、原包持久化、同名源码各自 file_id、旧版源码、越权、截止、回滚及事件重放。正式合入仍需任务四工单 16、任务一 F1 容量确认、任务八 E1 持久接收方，以及联合迁移中的固定名单外键。启动和接口见 [任务九联调说明](../../../backend/mvstudy/domains/submissions/README.md)。
+**联调证据（d6208fa、503b2ee）** 迁移 0006 已建立固定名单复合外键。通过正式 T1 发布任务并经 S1 提交。并发重交得到版本 1 和 2，历史源码、原包下载、文件混配、截止、失败回滚与事件重放测试均通过。16 未关闭，保留本票。生产 F1 容量和持久 E1 接收方仍待对应域确认。
+
+2026-12-14 按[联调说明](../../../backend/mvstudy/domains/submissions/README.md)配置 PostgreSQL 16，设置独立 TEST_DATABASE_URL 和 TASK09_TEST_DATABASE_URL。运行 `PYTHONPATH=backend python -m pytest backend/mvstudy/domains tests -q -rs`，338 passed。`npm run build --prefix frontend`、`python tools/check_layout.py` 均通过。
